@@ -10,7 +10,7 @@ Built for Configure 2026 (Condense × Bosch Mobility). The whole pipeline runs o
 
 ## The problem
 
-A loaded truck on the Delhi to Jaipur highway has a slow puncture on an inner rear tyre. Nobody sees it. Forty minutes later the tyre fails, the truck is stuck on the shoulder, the cargo is late and the repair costs several times what a stop at the next service bay would have cost. The same story repeats with an engine that heats up a little more every minute, and with diesel that disappears from a parked truck at night.
+A loaded truck on the Delhi to Jaipur highway has a slow puncture on an inner rear tyre. Nobody sees it. Forty minutes later the tyre fails, the truck is stuck on the shoulder, the cargo is late and the repair costs several times what a stop at the next service bay would have cost. The same story repeats with an engine that heats up a little more every minute, and with diesel that disappears from a parked truck at night. The demo uses three Indian freight corridors; the same pattern applies to any long-haul route.
 
 Fleet managers already get telematics data. What they get is raw numbers from different devices in different units, and threshold alarms that fire only when the tyre is already flat. They need to know **which truck, what is going wrong, how much time is left, and where the driver should stop**, early enough to act.
 
