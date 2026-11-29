@@ -37,7 +37,7 @@ All five stages are Condense applications built from this repository (one image,
 | `router` | `br.events` | `br.alerts.critical`, `br.alerts.ops` | de-duplication, escalation, plain-language action, nearest service stop ahead |
 | `fleet-dashboard` | `br.clean`, `br.alerts.*`, `br.dlq` | – | live map, alert feed, fleet table, rejected messages, messages per second per topic; served through Condense HTTPS ingress |
 
-**Why custom applications, not library connectors:** the source is a simulated fleet (no real device API to connect to), and every stage keeps per-truck state (rolling windows, open alerts), which needs custom code. So each stage is its own Condense application, built and published on Condense, deployed with its own environment, logs and metrics, and connected only through Condense-managed Kafka topics. The pipeline uses 6 of the 10 allowed connector slots (5 stages plus the environment-check simulator from day one).
+**Why custom applications, not library connectors:** the source is a simulated fleet (no real device API to connect to), and every stage keeps per-truck state (rolling windows, open alerts), which needs custom code. So each stage is its own Condense application, built and published on Condense, deployed with its own environment, logs and metrics, and connected only through Condense-managed Kafka topics. Condense lists every deployed application node as a connector; the workspace uses 6 of the 10 allowed (the 5 stages plus the environment-check simulator from 27 Nov, which is not part of the pipeline).
 
 All topics use the team prefix `wageesha-tripathi_`. Every stage reconnects to Kafka on its own and serves a `/health` status endpoint (the dashboard serves the web page on the same port).
 
@@ -160,7 +160,7 @@ Node.js 20 (ES modules), kafkajs, Node's built-in test runner, plain HTML + Leaf
 ## Declarations
 
 - **Reused code or assets:** none for the backend or pipeline; everything was written during the build window (see the commit history). Libraries: kafkajs (MIT), Leaflet (BSD-2-Clause, from cdnjs), map tiles © OpenStreetMap contributors (ODbL).
-- **AI tools:** an AI coding assistant helped write code and documentation; every change was run and checked with the full-cycle test and on the live Condense pipeline.
+- **AI tools:** an AI coding assistant helped write code, tests and documentation; every change was run and checked with the 18-test suite and on the live Condense pipeline.
 - **Outside help:** none.
 
 ## Licence
