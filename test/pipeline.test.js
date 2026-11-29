@@ -105,6 +105,47 @@ test('a parked truck losing fuel with the engine running is a leak, not theft', 
   assert.ok(!types.has('FUEL_THEFT'));
 });
 
+function feed(points) {
+  const s = new VehicleState('TRK-X'); const evs = [];
+  const t0 = Date.UTC(2026, 10, 29, 6, 0, 0);
+  points.forEach((pt, i) => evs.push(...step(s, { vehicleId: 'TRK-X', ts: t0 + i * 2000, lat: 28.5, lon: 77.1, speedKmph: 60, engineTempC: 85, fuelL: 300 - i * 0.01, tyresPsi: [105, 105, 105, 105, 105, 105], ignition: true, route: 'DEL-JAI', direction: 1, driver: 'D', ...pt(i) })));
+  return evs;
+}
+
+test('two bad tyre readings in a row raise no alert', () => {
+  const evs = feed(Array.from({ length: 200 }, (_, i) => () => (i === 120 || i === 121 ? { tyresPsi: [0, 105, 105, 105, 105, 105] } : {})));
+  assert.deepEqual(evs.map((e) => e.type), []);
+});
+
+test('a leak alert is not cleared when the tyre sensor stops reporting', () => {
+  const evs = feed(Array.from({ length: 400 }, (_, i) => () => {
+    const psi = 105 - Math.max(0, i - 10) * 0.03; // ~0.9 psi/min leak
+    return { tyresPsi: [i > 250 ? null : psi, 105, 105, 105, 105, 105] };
+  }));
+  assert.ok(evs.some((e) => e.type === 'SLOW_LEAK' && e.status === 'open'), 'leak not detected');
+  assert.equal(evs.filter((e) => e.status === 'resolved').length, 0, 'alert was cleared without data');
+});
+
+test('a tyre that was just repaired is not reported as leaking', () => {
+  const evs = feed(Array.from({ length: 300 }, (_, i) => () => ({ tyresPsi: [i < 150 ? 105 - i * 0.5 : 105, 105, 105, 105, 105, 105] })));
+  const late = evs.filter((e) => e.ts >= Date.UTC(2026, 10, 29, 6, 0, 0) + 160 * 2000 && e.status !== 'resolved');
+  assert.deepEqual(late.map((e) => e.type), []);
+});
+
+test('a single fuel-sensor jump raises no alert', () => {
+  const evs = feed(Array.from({ length: 200 }, (_, i) => () => (i === 100 ? { fuelL: 250 } : {})));
+  assert.deepEqual(evs.map((e) => e.type), []);
+});
+
+test('the router sends a new alert when the fuel problem changes type', () => {
+  const r = new Router();
+  const base = { vehicleId: 'TRK-X', key: 'fuel', severity: 'critical', position: [28.5, 77.1], route: 'DEL-JAI', direction: 1, driver: 'D', speedKmph: 0, evidence: { unexplainedL: 15, windowMin: 5, fuelDropL: 15, expectedBurnL: 0 } };
+  const a = r.route({ ...base, type: 'FUEL_THEFT', ts: 1000, status: 'open' }, 1000);
+  const b = r.route({ ...base, type: 'FUEL_LEAK', ts: 61000, status: 'open' }, 61000);
+  assert.equal(a.length, 1);
+  assert.equal(b.length, 1, 'type change was suppressed');
+});
+
 test('malformed device messages go to the dead-letter path', () => {
   assert.ok(dlq.length >= 10, `only ${dlq.length} dead letters`);
 });

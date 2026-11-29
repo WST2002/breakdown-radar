@@ -16,11 +16,11 @@ Fleet managers already get telematics data. What they get is raw numbers from di
 
 ## What Breakdown Radar does
 
-- **Slow tyre leak:** follows the pressure trend of each of the six tyres, ignores a single bad reading, and estimates the minutes until the tyre goes below the safe limit (85 psi).
+- **Slow tyre leak:** follows the pressure trend of each of the six tyres, ignores up to two bad readings in a row, and estimates the minutes until the tyre goes below the safe limit (85 psi).
 - **Engine heating up:** follows the coolant temperature trend and warns before it reaches 110 °C, with the time left.
 - **Fuel theft or leak:** compares the fuel that disappeared with the fuel the distance driven explains. A drop while parked with the ignition off is flagged as possible theft; a drop the distance does not explain while driving or idling is flagged as a possible leak; a refuel is recorded, not raised as an alarm.
-- **Rapid deflation:** a fast pressure drop (a blowout) goes straight to the critical channel.
-- **Alerts a person can act on:** every alert says what, why (the numbers), the time left and the next step, for example *"Call driver: reduce speed and stop at SB-MP-2, 8.2 km ahead (~8 min) to fix the tyre."* Alerts are de-duplicated, re-sent when the time left drops sharply (escalation) and cleared when the readings recover.
+- **Rapid deflation:** a fast pressure drop (measured in psi per minute over the last minute, as in a blowout) goes straight to the critical channel.
+- **Alerts a person can act on:** every alert says what, why (the numbers), the time left where it applies, and the next step, for example *"Call driver: reduce speed and stop at SB-MP-2, 8.2 km ahead (~8 min) to fix the tyre."* Alerts are de-duplicated, re-sent when the time left drops sharply or the problem changes (escalation), and cleared only when enough fresh readings show the condition is gone; missing sensor data never clears an alert.
 - **Two telematics vendors, one view:** vendor A sends °C, psi and litres; vendor B sends °F, kPa and fuel percent. The pipeline converts both into one format. Messages that cannot be read go to a dead-letter topic and are shown in the dashboard's *Rejected* tab, so one broken device never stops the pipeline.
 
 ## How it uses Condense
@@ -67,9 +67,9 @@ The truck data is **simulated** by `fleet-sim` (no real vehicles, no personal da
 
 ## Measured results
 
-`npm test` runs the simulator through the real normaliser, detector and router code (no Kafka, same logic as the deployed stages), once for one 20-minute cycle and once for three cycles in a row, and checks the outcome. Current result: **13 of 13 checks pass**:
+`npm test` runs the simulator through the real normaliser, detector and router code (no Kafka, same logic as the deployed stages), once for one 20-minute cycle and once for three cycles in a row, and checks the outcome. Current result: **18 of 18 checks pass**:
 
-- the slow leak is caught in under 8 minutes and with time to spare (first alert about 52 minutes before the unsafe limit), escalates to critical and clears after the fix;
+- the slow leak is caught in under 8 minutes (at the first alert the pressure trend projected about 52 minutes to the unsafe limit), escalates to critical and clears after the fix;
 - the overheating warning comes before 110 °C;
 - fuel theft reaches the critical channel;
 - the refuel and the single bad reading raise no alert;
@@ -77,10 +77,17 @@ The truck data is **simulated** by `fleet-sim` (no real vehicles, no personal da
 - a parked truck losing fuel with the engine running is reported as a leak, not theft;
 - the seven trucks without a real fault (TRK-04 included) raise no alert at all;
 - over three cycles, every fault is caught again in every cycle, nothing at the cycle boundaries looks like a fault, and the healthy trucks stay quiet;
+- edge cases: two bad tyre readings in a row raise nothing, a single fuel-sensor jump raises nothing, a tyre sensor that stops reporting does not clear an open alert, a just-repaired tyre is not reported as leaking, and a change from theft to leak on the same truck is sent as a new alert;
 - malformed messages reach the dead-letter path;
 - alert text names the tyre, the time left and a service stop.
 
 On Condense the pipeline handles about 6 to 7 messages per second end to end (12 trucks every 2 seconds plus the bad messages).
+
+## Submission references
+
+- Repository: https://github.com/WST2002/breakdown-radar (MIT licence)
+- The exact commit judged is the full SHA given in the submission form.
+- Submission zip (architecture + Condense pipeline images): [submission/Wageesha-Tripathi.zip](submission/Wageesha-Tripathi.zip)
 
 ## Run it yourself
 
@@ -136,6 +143,7 @@ Node.js 20 (ES modules), kafkajs, Node's built-in test runner, plain HTML + Leaf
 
 - The data is simulated; thresholds (85 psi, 110 °C, 0.36 L/km) are typical values for a loaded heavy truck, not tuned on a real fleet.
 - Detector state lives in memory per stage; after a restart each truck needs about three minutes of data before trends are reported.
+- Processing errors inside a stage are parked on `br.dlq` with the reason; there is no automatic replay from the dead-letter topic yet.
 - Alerts are shown on the dashboard; sending them to the driver's phone (SMS or WhatsApp) is not built.
 
 ## Next steps
