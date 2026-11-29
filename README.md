@@ -62,11 +62,12 @@ The truck data is **simulated** by `fleet-sim` (no real vehicles, no personal da
 | TRK-10 | refuel at a fuel station (must **not** alert) | 9–12 |
 | TRK-04 | one bad tyre reading of 0 psi from vendor B (must **not** alert) | 4 |
 | TRK-11 | blowout, rear-right outer tyre | 12–19 |
+| TRK-07, TRK-10 | parked trucks' devices are asleep for the first 5.5 minutes of each cycle | 0–5.5 |
 | all | about one malformed device message every 90 s (goes to `br.dlq`) | – |
 
 ## Measured results
 
-`npm test` runs one full 20-minute cycle of the simulator through the real normaliser, detector and router code (no Kafka, same logic as the deployed stages) and checks the outcome. Current result: **9 of 9 checks pass**:
+`npm test` runs the simulator through the real normaliser, detector and router code (no Kafka, same logic as the deployed stages), once for one 20-minute cycle and once for three cycles in a row, and checks the outcome. Current result: **12 of 12 checks pass**:
 
 - the slow leak is caught in under 8 minutes and with time to spare (first alert about 52 minutes before the unsafe limit), escalates to critical and clears after the fix;
 - the overheating warning comes before 110 °C;
@@ -74,6 +75,7 @@ The truck data is **simulated** by `fleet-sim` (no real vehicles, no personal da
 - the refuel and the single bad reading raise no alert;
 - the blowout is critical;
 - the seven trucks without a real fault (TRK-04 included) raise no alert at all;
+- over three cycles, every fault is caught again in every cycle, nothing at the cycle boundaries looks like a fault, and the healthy trucks stay quiet;
 - malformed messages reach the dead-letter path;
 - alert text names the tyre, the time left and a service stop.
 

@@ -29,6 +29,8 @@ function runCycle(minutes = CYCLE_MS / 60000) {
 }
 
 const { alerts, dlq } = runCycle();
+// Three full cycles: what happens at the cycle boundaries must not look like a fault.
+const long = runCycle(3 * CYCLE_MS / 60000);
 const by = (vid, type) => alerts.filter((a) => a.alert.vehicleId === vid && a.alert.type === type);
 
 test('slow leak on TRK-02 is caught, escalates to critical, then clears after the fix', () => {
@@ -72,6 +74,23 @@ test('healthy trucks raise no alerts', () => {
   const faulty = new Set(['TRK-02', 'TRK-05', 'TRK-07', 'TRK-10', 'TRK-11']);
   const noisy = alerts.filter((a) => !faulty.has(a.alert.vehicleId));
   assert.deepEqual(noisy.map((a) => `${a.alert.vehicleId}:${a.alert.type}`), []);
+});
+
+test('over three cycles, no false fuel alerts at cycle boundaries', () => {
+  const wrong = long.alerts.filter((a) => (a.alert.vehicleId === 'TRK-10' && /THEFT|LEAK/.test(a.alert.type)) || (a.alert.vehicleId === 'TRK-07' && a.alert.type === 'REFUEL'));
+  assert.deepEqual(wrong.map((a) => `${a.minute} ${a.alert.vehicleId} ${a.alert.type}`), []);
+});
+
+test('over three cycles, every fault is caught again in each cycle', () => {
+  for (const [vid, type] of [['TRK-02', 'SLOW_LEAK'], ['TRK-07', 'FUEL_THEFT'], ['TRK-10', 'REFUEL'], ['TRK-05', 'OVERHEAT_RISK']]) {
+    const cycles = new Set(long.alerts.filter((a) => a.alert.vehicleId === vid && a.alert.type === type && a.alert.kind !== 'resolved').map((a) => Math.floor(a.minute / 20)));
+    assert.deepEqual([...cycles].sort(), [0, 1, 2], `${vid} ${type} seen in cycles ${[...cycles]}`);
+  }
+});
+
+test('over three cycles, healthy trucks stay quiet', () => {
+  const faulty = new Set(['TRK-02', 'TRK-05', 'TRK-07', 'TRK-10', 'TRK-11']);
+  assert.deepEqual(long.alerts.filter((a) => !faulty.has(a.alert.vehicleId)).map((a) => `${a.minute} ${a.alert.vehicleId}:${a.alert.type}`), []);
 });
 
 test('malformed device messages go to the dead-letter path', () => {
