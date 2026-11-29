@@ -27,7 +27,8 @@ function broadcast(type, data) {
 async function startConsumer() {
   const consumer = kafka.consumer({ groupId: groupId(`dashboard-${process.pid}-${Date.now()}`) });
   await consumer.connect();
-  await consumer.subscribe({ topics: [T.clean, T.critical, T.ops, T.dlq], fromBeginning: false });
+  // Topics keep 30 minutes, so replaying from the start shows recent alerts as soon as the page opens.
+  await consumer.subscribe({ topics: [T.clean, T.critical, T.ops, T.dlq], fromBeginning: true });
   await consumer.run({
     eachMessage: async ({ topic, message }) => {
       const v = JSON.parse(message.value.toString());

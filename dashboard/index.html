@@ -28,7 +28,12 @@
   .arrow { color: var(--muted); }
 
   main { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 0; height: calc(100vh - 118px); min-height: 520px; }
+  .mapwrap { position: relative; height: 100%; }
   #map { height: 100%; }
+  .zoom { position: absolute; top: 10px; left: 56px; z-index: 500; display: flex; gap: 6px; flex-wrap: wrap; }
+  .zoom button { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 999px; padding: 5px 11px; font: inherit; font-size: 12px; cursor: pointer; }
+  .zoom button:hover { border-color: var(--info); }
+  .card[data-vid] { cursor: pointer; }
   aside { border-left: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
   .tabs { display: flex; border-bottom: 1px solid var(--line); }
   .tabs button { flex: 1; background: none; color: var(--muted); border: 0; padding: 10px; cursor: pointer; font: inherit; }
@@ -53,6 +58,9 @@
   .dl { font-family: ui-monospace, Consolas, monospace; font-size: 12px; color: var(--muted); }
   .empty { color: var(--muted); padding: 20px; text-align: center; }
   .leaflet-container { background: #0b1016; }
+  .tiles { filter: invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.4); }
+  .truck-label { background: none; border: 0; box-shadow: none; color: #e6edf3; font-size: 11px; font-weight: 600; }
+  .truck-label::before { display: none; }
   @media (max-width: 900px) {
     main { grid-template-columns: 1fr; height: auto; }
     #map { height: 55vh; }
@@ -71,7 +79,7 @@
 <div class="pipeline" id="pipeline"></div>
 
 <main>
-  <div id="map"></div>
+  <div class="mapwrap"><div id="map"></div><div class="zoom" id="zoom"></div></div>
   <aside>
     <div class="tabs">
       <button class="on" data-tab="alerts">Alerts <span id="nAlerts"></span></button>
@@ -87,8 +95,8 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 const map = L.map('map', { zoomControl: true }).setView([22.5, 77.5], 5);
-L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-  attribution: '&copy; OpenStreetMap contributors &copy; CARTO', maxZoom: 18,
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  attribution: '&copy; OpenStreetMap contributors', maxZoom: 18, className: 'tiles',
 }).addTo(map);
 
 const markers = new Map();
@@ -123,13 +131,19 @@ renderPipeline();
 function alertCard(a) {
   const sev = a.severity;
   const eta = a.etaMin > 0 ? `<span class="eta">unsafe in ~${a.etaMin} min</span>` : '';
-  return `<div class="card ${sev}">
+  return `<div class="card ${sev}" data-vid="${esc(a.vehicleId)}" title="Show ${esc(a.vehicleId)} on the map">
     <div class="top"><span><span class="pill ${sev}">${esc(a.kind === 'escalated' ? 'escalated' : sev)}</span> ${esc(a.channel === 'critical' ? 'critical channel' : 'ops channel')}</span><span>${time(a.routedAt)}</span></div>
     <h3>${esc(a.title)}</h3>
     <p>${esc(a.why)} ${eta}</p>
     <p class="act">${esc(a.action)}</p>
   </div>`;
 }
+
+document.getElementById('tab-alerts').addEventListener('click', (e) => {
+  const card = e.target.closest('[data-vid]');
+  const m = card && markers.get(card.dataset.vid);
+  if (m) map.flyTo(m.getLatLng(), 11, { duration: 0.8 });
+});
 
 function renderAlerts() {
   const el = document.getElementById('tab-alerts');
@@ -159,7 +173,7 @@ function renderVehicles(list) {
       markers.set(v.vehicleId, m);
     }
     m.setLatLng([v.lat, v.lon]).setStyle({ fillColor: c, radius: w ? 9 : 7 });
-    m.bindTooltip(`${v.vehicleId} · ${Math.round(v.speedKmph)} km/h${w ? ' · ' + w.title : ''}`);
+    m.unbindTooltip().bindTooltip(w ? `${v.vehicleId}: ${w.type.replace('_', ' ').toLowerCase()}` : `${v.vehicleId} · ${Math.round(v.speedKmph)} km/h`, w ? { permanent: true, direction: 'right', className: 'truck-label', offset: [6, 0] } : {});
   }
   const minPsi = (v) => Math.min(...v.tyresPsi.filter((p) => p !== null));
   document.getElementById('tab-fleet').innerHTML = `<table><tr><th>Truck</th><th>Route</th><th>km/h</th><th>Engine °C</th><th>Lowest tyre</th><th>Fuel L</th><th>Feed</th></tr>${
@@ -183,7 +197,15 @@ function connect() {
   es.onerror = () => document.getElementById('live').classList.remove('on');
   es.addEventListener('init', (e) => {
     const d = JSON.parse(e.data);
-    Object.values(d.routes).forEach((r) => L.polyline(r.path, { color: '#3b5b85', weight: 3, opacity: .8 }).addTo(map).bindTooltip(r.name));
+    const lines = Object.values(d.routes).map((r) => L.polyline(r.path, { color: '#4a7fc1', weight: 4, opacity: .9 }).addTo(map).bindTooltip(r.name));
+    const all = L.featureGroup(lines).getBounds();
+    map.fitBounds(all, { padding: [30, 30] });
+    const z = document.getElementById('zoom');
+    z.innerHTML = '<button data-r="all">All corridors</button>' + Object.entries(d.routes).map(([k, r]) => `<button data-r="${k}">${esc(r.name.split(' (')[0])}</button>`).join('');
+    z.onclick = (e) => {
+      const k = e.target.dataset.r; if (!k) return;
+      map.flyToBounds(k === 'all' ? all : L.polyline(d.routes[k].path).getBounds(), { padding: [40, 40], duration: 0.8 });
+    };
     d.stops.forEach((s) => L.circleMarker(s.pos, { radius: 4, color: s.kind === 'fuel' ? '#6aa8ff' : '#c9d1d9', weight: 1, fillOpacity: .6 }).addTo(map).bindTooltip(`${s.id} (${s.kind === 'fuel' ? 'fuel station' : 'service stop'})`));
     alerts = d.alerts; [...alerts].reverse().forEach(track); renderAlerts();
     dlq = d.deadLetters; renderDlq(dlq);
