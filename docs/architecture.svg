@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 600" font-family="Segoe UI, Roboto, Arial, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10z" fill="#5b6b7c"/></marker>
+    <style>
+      .app { fill: #fff; stroke: #2f6fdb; stroke-width: 1.6; }
+      .topic { fill: #fff7ec; stroke: #e09a2b; stroke-width: 1.4; }
+      .ext { fill: #fff; stroke: #9aa7b4; stroke-width: 1.4; }
+      .t { font-size: 14px; font-weight: 700; fill: #14202b; }
+      .s { font-size: 12px; fill: #5b6b7c; }
+      .k { font-size: 13px; fill: #8a5600; font-family: Consolas, monospace; }
+      .ar { stroke: #5b6b7c; stroke-width: 1.8; fill: none; marker-end: url(#a); }
+    </style>
+  </defs>
+  <rect width="1200" height="600" fill="#fff"/>
+  <text x="40" y="44" font-size="24" font-weight="700" fill="#14202b">Breakdown Radar: architecture</text>
+  <text x="40" y="70" class="s" style="font-size:14px">Blue boxes are Condense applications (one image, the STAGE variable picks the stage). Orange boxes are Kafka topics on the Condense-managed cluster.</text>
+
+  <rect x="150" y="96" width="1010" height="460" rx="16" fill="#f3f8ff" stroke="#2f6fdb" stroke-width="2"/>
+  <text x="170" y="122" font-size="14" font-weight="700" fill="#2f6fdb">Condense workspace "Wageesha Tripathi" (Sandbox, centralindia) · topic prefix wageesha-tripathi_</text>
+
+  <!-- row 1 -->
+  <rect class="ext" x="20" y="150" width="112" height="92" rx="10" stroke-dasharray="5 4"/>
+  <text class="t" x="76" y="178" text-anchor="middle">Trucks</text>
+  <text class="s" x="76" y="198" text-anchor="middle">vendor A: °C psi L</text>
+  <text class="s" x="76" y="215" text-anchor="middle">vendor B: °F kPa %</text>
+  <text class="s" x="76" y="232" text-anchor="middle">(simulated)</text>
+
+  <rect class="app" x="170" y="150" width="170" height="92" rx="10"/>
+  <text class="t" x="255" y="178" text-anchor="middle">fleet-sim</text>
+  <text class="s" x="255" y="199" text-anchor="middle">12 trucks, 3 corridors</text>
+  <text class="s" x="255" y="217" text-anchor="middle">faults on a 20-min cycle</text>
+
+  <rect class="topic" x="380" y="172" width="130" height="48" rx="8"/>
+  <text class="k" x="445" y="201" text-anchor="middle">br.raw</text>
+
+  <rect class="app" x="550" y="150" width="190" height="92" rx="10"/>
+  <text class="t" x="645" y="178" text-anchor="middle">normalizer</text>
+  <text class="s" x="645" y="199" text-anchor="middle">validate, convert units</text>
+  <text class="s" x="645" y="217" text-anchor="middle">enrich route + driver</text>
+
+  <rect class="topic" x="780" y="172" width="130" height="48" rx="8"/>
+  <text class="k" x="845" y="201" text-anchor="middle">br.clean</text>
+
+  <rect class="topic" x="580" y="280" width="130" height="44" rx="8"/>
+  <text class="k" x="645" y="307" text-anchor="middle">br.dlq</text>
+  <text class="s" x="725" y="307">bad device messages</text>
+
+  <path class="ar" d="M132 196 H168"/>
+  <path class="ar" d="M340 196 H378"/>
+  <path class="ar" d="M510 196 H548"/>
+  <path class="ar" d="M740 196 H778"/>
+  <path class="ar" d="M645 242 V278"/>
+
+  <!-- row 2 -->
+  <rect class="app" x="950" y="150" width="190" height="92" rx="10"/>
+  <text class="t" x="1045" y="178" text-anchor="middle">detector</text>
+  <text class="s" x="1045" y="199" text-anchor="middle">per-truck windows</text>
+  <text class="s" x="1045" y="217" text-anchor="middle">trend → time to unsafe</text>
+  <text class="s" x="1045" y="234" text-anchor="middle">fuel vs distance</text>
+  <path class="ar" d="M910 196 H948"/>
+
+  <rect class="topic" x="980" y="370" width="130" height="48" rx="8"/>
+  <text class="k" x="1045" y="399" text-anchor="middle">br.events</text>
+  <path class="ar" d="M1045 242 V368"/>
+
+  <rect class="app" x="750" y="348" width="190" height="92" rx="10"/>
+  <text class="t" x="845" y="376" text-anchor="middle">router</text>
+  <text class="s" x="845" y="397" text-anchor="middle">dedup, escalate</text>
+  <text class="s" x="845" y="414" text-anchor="middle">action + nearest stop</text>
+  <path class="ar" d="M980 394 H942"/>
+
+  <rect class="topic" x="520" y="350" width="190" height="40" rx="8"/>
+  <text class="k" x="615" y="375" text-anchor="middle">br.alerts.critical</text>
+  <rect class="topic" x="520" y="400" width="190" height="40" rx="8"/>
+  <text class="k" x="615" y="425" text-anchor="middle">br.alerts.ops</text>
+  <path class="ar" d="M750 380 H712"/>
+  <path class="ar" d="M750 412 H712"/>
+
+  <rect class="app" x="200" y="348" width="270" height="92" rx="10"/>
+  <text class="t" x="335" y="376" text-anchor="middle">fleet-dashboard</text>
+  <text class="s" x="335" y="397" text-anchor="middle">HTTPS ingress on Condense</text>
+  <text class="s" x="335" y="414" text-anchor="middle">live map, alerts, fleet, rejected</text>
+  <path class="ar" d="M520 394 H472"/>
+
+  <rect class="ext" x="20" y="470" width="300" height="64" rx="10"/>
+  <text class="t" x="170" y="496" text-anchor="middle">Fleet manager (browser)</text>
+  <text class="s" x="170" y="516" text-anchor="middle">map tiles from OpenStreetMap</text>
+  <path class="ar" d="M300 440 V468"/>
+
+  <text x="380" y="500" class="s" style="font-size:13px">Every stage reconnects to Kafka on its own and serves a /health status endpoint.</text>
+  <text x="380" y="520" class="s" style="font-size:13px">The dashboard also reads br.clean (truck positions) and Kafka offsets (messages per second per topic).</text>
+</svg>
