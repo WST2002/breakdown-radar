@@ -1,14 +1,17 @@
 {
   "name": "breakdown-radar",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "Real-time truck breakdown early warning on Condense: slow tyre leaks, overheating and fuel theft",
   "scripts": {
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "sim": "node services/sim.js",
+    "normalizer": "node services/normalizer.js",
+    "detector": "node services/detector.js",
+    "router": "node services/router.js",
+    "dashboard": "node services/dashboard.js",
+    "topics": "node scripts/setup-topics.js"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
+  "license": "MIT",
   "type": "module",
   "private": "true",
   "dependencies": {
