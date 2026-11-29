@@ -18,7 +18,7 @@ Fleet managers already get telematics data. What they get is raw numbers from di
 
 - **Slow tyre leak:** follows the pressure trend of each of the six tyres, ignores a single bad reading, and estimates the minutes until the tyre goes below the safe limit (85 psi).
 - **Engine heating up:** follows the coolant temperature trend and warns before it reaches 110 °C, with the time left.
-- **Fuel theft or leak:** compares the fuel that disappeared with the fuel the distance driven explains. A drop while parked with the ignition off is flagged as possible theft; a refuel at a known fuel station is recorded, not raised as an alarm.
+- **Fuel theft or leak:** compares the fuel that disappeared with the fuel the distance driven explains. A drop while parked with the ignition off is flagged as possible theft; a drop the distance does not explain while driving or idling is flagged as a possible leak; a refuel is recorded, not raised as an alarm.
 - **Rapid deflation:** a fast pressure drop (a blowout) goes straight to the critical channel.
 - **Alerts a person can act on:** every alert says what, why (the numbers), the time left and the next step, for example *"Call driver: reduce speed and stop at SB-MP-2, 8.2 km ahead (~8 min) to fix the tyre."* Alerts are de-duplicated, re-sent when the time left drops sharply (escalation) and cleared when the readings recover.
 - **Two telematics vendors, one view:** vendor A sends °C, psi and litres; vendor B sends °F, kPa and fuel percent. The pipeline converts both into one format. Messages that cannot be read go to a dead-letter topic and are shown in the dashboard's *Rejected* tab, so one broken device never stops the pipeline.
@@ -67,13 +67,14 @@ The truck data is **simulated** by `fleet-sim` (no real vehicles, no personal da
 
 ## Measured results
 
-`npm test` runs the simulator through the real normaliser, detector and router code (no Kafka, same logic as the deployed stages), once for one 20-minute cycle and once for three cycles in a row, and checks the outcome. Current result: **12 of 12 checks pass**:
+`npm test` runs the simulator through the real normaliser, detector and router code (no Kafka, same logic as the deployed stages), once for one 20-minute cycle and once for three cycles in a row, and checks the outcome. Current result: **13 of 13 checks pass**:
 
 - the slow leak is caught in under 8 minutes and with time to spare (first alert about 52 minutes before the unsafe limit), escalates to critical and clears after the fix;
 - the overheating warning comes before 110 °C;
 - fuel theft reaches the critical channel;
 - the refuel and the single bad reading raise no alert;
 - the blowout is critical;
+- a parked truck losing fuel with the engine running is reported as a leak, not theft;
 - the seven trucks without a real fault (TRK-04 included) raise no alert at all;
 - over three cycles, every fault is caught again in every cycle, nothing at the cycle boundaries looks like a fault, and the healthy trucks stay quiet;
 - malformed messages reach the dead-letter path;

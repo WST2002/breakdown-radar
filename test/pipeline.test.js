@@ -93,6 +93,18 @@ test('over three cycles, healthy trucks stay quiet', () => {
   assert.deepEqual(long.alerts.filter((a) => !faulty.has(a.alert.vehicleId)).map((a) => `${a.minute} ${a.alert.vehicleId}:${a.alert.type}`), []);
 });
 
+test('a parked truck losing fuel with the engine running is a leak, not theft', async () => {
+  const { VehicleState: VS, step: st } = await import('../lib/detect.js');
+  const s = new VS('TRK-X'); const evs = [];
+  const t0 = Date.UTC(2026, 10, 29, 6, 0, 0);
+  for (let i = 0; i <= 180; i++) {
+    evs.push(...st(s, { vehicleId: 'TRK-X', ts: t0 + i * 2000, lat: 28.5, lon: 77.1, speedKmph: 0, engineTempC: 85, fuelL: 300 - i * 0.12, tyresPsi: [105, 105, 105, 105, 105, 105], ignition: true, route: 'DEL-JAI', direction: 1, driver: 'D' }));
+  }
+  const types = new Set(evs.map((e) => e.type));
+  assert.ok(types.has('FUEL_LEAK'), `got ${[...types]}`);
+  assert.ok(!types.has('FUEL_THEFT'));
+});
+
 test('malformed device messages go to the dead-letter path', () => {
   assert.ok(dlq.length >= 10, `only ${dlq.length} dead letters`);
 });
