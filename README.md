@@ -4,7 +4,7 @@
 
 Built for Configure 2026 (Condense × Bosch Mobility). The whole pipeline runs on Condense.
 
-**Live dashboard (running on Condense):** https://app.condense.io/977bf47f-6cd7-4187-affb-41da57f042f6
+**Live dashboard (running on Condense):** https://app.condense.io/40a959b5-4029-4597-94df-1589b7a6890c
 
 ![Breakdown Radar dashboard](docs/dashboard.png)
 
@@ -47,6 +47,7 @@ All topics use the team prefix `wageesha-tripathi_`. Every stage reconnects to K
 - **Pipeline strip:** each Condense stage and topic with live messages per second and totals, read from Kafka offsets.
 - **Alerts:** critical and ops channels, escalations and clearances, newest first.
 - **Fleet:** speed, engine temperature, lowest tyre pressure, fuel and vendor for all 12 trucks.
+- **Raw → Clean:** one truck's latest device message from `br.raw` next to its normalised record from `br.clean`, with the converted fields highlighted.
 - **Rejected:** what the dead-letter topic received and why.
 
 ## Simulated data (what is real and what is not)
