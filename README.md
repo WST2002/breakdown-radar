@@ -43,6 +43,8 @@ All topics use the team prefix `wageesha-tripathi_`. Every stage reconnects to K
 
 **Judge access:** the pipeline runs in the Condense workspace **"Wageesha Tripathi"** (organisation *Configure*, Sandbox environment). The organisers' accounts are already members of this workspace. Pipelines → list view shows the services `fleet-sim`, `normalizer`, `detector`, `router` and `fleet-dashboard` with their logs and observability. The dashboard link above is public.
 
+**Deployed versions on Condense (application `breakdown-radar`):** normalizer, detector and router run 1.0.6, fleet-sim runs 1.0.5 and fleet-dashboard runs 1.0.4 (each is the newest build whose code that stage uses; the dashboard's later accessibility changes are in this repository).
+
 ## What the user sees
 
 - **Map:** the three corridors, every truck as a dot (green = fine, amber = warning, red = critical) with a label on trucks that have an alert. Buttons zoom to each corridor; clicking an alert flies the map to that truck.
