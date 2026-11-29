@@ -1,6 +1,7 @@
 // Stage 0 (ingestion): simulated telematics from two vendors -> br.raw
 import { loadEnv, makeKafka, topics } from '../lib/kafka.js';
 import { FleetSim } from '../lib/sim.js';
+import { serveHealth } from '../lib/health.js';
 
 loadEnv();
 const TICK_MS = Number(process.env.TICK_MS || 2000);
@@ -14,6 +15,7 @@ async function connect() {
   }
 }
 
+serveHealth('sim', () => ({ sent }));
 await connect();
 console.log(`[sim] producing to ${topics().raw} every ${TICK_MS} ms`);
 setInterval(async () => {
