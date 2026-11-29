@@ -33,6 +33,8 @@
   .zoom { position: absolute; top: 10px; left: 56px; z-index: 500; display: flex; gap: 6px; flex-wrap: wrap; }
   .zoom button { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 999px; padding: 5px 11px; font: inherit; font-size: 12px; cursor: pointer; }
   .zoom button:hover { border-color: var(--info); }
+  .tabs button:focus-visible, .zoom button:focus-visible, .card:focus-visible, select:focus-visible { outline: 2px solid var(--info); outline-offset: 2px; }
+  @media (max-width: 900px) { .zoom button { min-height: 36px; padding: 8px 12px; } .tabs button { min-height: 44px; } }
   .card[data-vid] { cursor: pointer; }
   aside { border-left: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
   .tabs { display: flex; border-bottom: 1px solid var(--line); }
@@ -85,22 +87,22 @@
 <main>
   <div class="mapwrap"><div id="map"></div><div class="zoom" id="zoom"></div></div>
   <aside>
-    <div class="tabs">
-      <button class="on" data-tab="alerts">Alerts <span id="nAlerts"></span></button>
-      <button data-tab="fleet">Fleet</button>
-      <button data-tab="pair">Raw → Clean</button>
-      <button data-tab="dlq">Rejected</button>
+    <div class="tabs" role="tablist" aria-label="Views">
+      <button class="on" role="tab" aria-selected="true" aria-controls="tab-alerts" data-tab="alerts">Alerts <span id="nAlerts"></span></button>
+      <button role="tab" aria-selected="false" aria-controls="tab-fleet" data-tab="fleet">Fleet</button>
+      <button role="tab" aria-selected="false" aria-controls="tab-pair" data-tab="pair">Raw → Clean</button>
+      <button role="tab" aria-selected="false" aria-controls="tab-dlq" data-tab="dlq">Rejected</button>
     </div>
-    <div class="feed" id="tab-alerts"><div class="empty">Waiting for alerts from the pipeline…</div></div>
-    <div class="feed" id="tab-fleet" hidden></div>
-    <div class="feed" id="tab-pair" hidden><div class="empty">Waiting for messages…</div></div>
-    <div class="feed" id="tab-dlq" hidden><div class="empty">No rejected messages yet.</div></div>
+    <div class="feed" role="tabpanel" id="tab-alerts" aria-live="polite" aria-relevant="additions"><div class="empty">Waiting for alerts from the pipeline…</div></div>
+    <div class="feed" role="tabpanel" id="tab-fleet" hidden></div>
+    <div class="feed" role="tabpanel" id="tab-pair" hidden><div class="empty">Waiting for messages…</div></div>
+    <div class="feed" role="tabpanel" id="tab-dlq" hidden><div class="empty">No rejected messages yet.</div></div>
   </aside>
 </main>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
-const map = L.map('map', { zoomControl: true }).setView([22.5, 77.5], 5);
+const map = L.map('map', { zoomControl: true, keyboard: false }).setView([22.5, 77.5], 5);
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
   attribution: '&copy; OpenStreetMap contributors', maxZoom: 18, className: 'tiles',
 }).addTo(map);
@@ -115,7 +117,7 @@ const colour = { critical: '#ff5d5d', warning: '#f5b84a', ok: '#3fcf8e' };
 
 document.querySelectorAll('.tabs button').forEach((b) => b.onclick = () => {
   if (b.dataset.tab === 'pair') setTimeout(renderPair, 0);
-  document.querySelectorAll('.tabs button').forEach((x) => x.classList.toggle('on', x === b));
+  document.querySelectorAll('.tabs button').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-selected', String(x === b)); });
   ['alerts', 'fleet', 'pair', 'dlq'].forEach((t) => document.getElementById('tab-' + t).hidden = t !== b.dataset.tab);
 });
 
@@ -138,7 +140,7 @@ renderPipeline();
 function alertCard(a) {
   const sev = a.severity;
   const eta = a.etaMin > 0 ? `<span class="eta">unsafe in ~${a.etaMin} min</span>` : '';
-  return `<div class="card ${sev}" data-vid="${esc(a.vehicleId)}" title="Show ${esc(a.vehicleId)} on the map">
+  return `<div class="card ${sev}" data-vid="${esc(a.vehicleId)}" tabindex="0" role="button" aria-label="${esc(a.title)}. Show on the map" title="Show ${esc(a.vehicleId)} on the map">
     <div class="top"><span><span class="pill ${sev}">${esc(a.kind === 'escalated' ? 'escalated' : sev)}</span> ${esc(a.channel === 'critical' ? 'critical channel' : 'ops channel')}</span><span>${time(a.routedAt)}</span></div>
     <h3>${esc(a.title)}</h3>
     <p>${esc(a.why)} ${eta}</p>
@@ -146,11 +148,13 @@ function alertCard(a) {
   </div>`;
 }
 
-document.getElementById('tab-alerts').addEventListener('click', (e) => {
+function focusTruck(e) {
   const card = e.target.closest('[data-vid]');
   const m = card && markers.get(card.dataset.vid);
   if (m) map.flyTo(m.getLatLng(), 11, { duration: 0.8 });
-});
+}
+document.getElementById('tab-alerts').addEventListener('click', focusTruck);
+document.getElementById('tab-alerts').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); focusTruck(e); } });
 
 function renderAlerts() {
   const el = document.getElementById('tab-alerts');
@@ -170,18 +174,22 @@ function worst(vid) {
   return w;
 }
 
+// Map shapes are for the mouse; keyboard users move between the tabs, corridor buttons and alert cards.
+function unfocusMap() { document.querySelectorAll('#map .leaflet-interactive').forEach((e) => e.setAttribute('tabindex', '-1')); }
+
 function renderVehicles(list) {
   for (const v of list) {
     const w = worst(v.vehicleId);
     const c = w ? colour[w.severity] || colour.warning : colour.ok;
     let m = markers.get(v.vehicleId);
     if (!m) {
-      m = L.circleMarker([v.lat, v.lon], { radius: 7, weight: 2, color: '#0f1419', fillOpacity: 1 }).addTo(map);
+      m = L.circleMarker([v.lat, v.lon], { radius: 7, weight: 2, color: '#0f1419', fillOpacity: 1, keyboard: false }).addTo(map);
       markers.set(v.vehicleId, m);
     }
     m.setLatLng([v.lat, v.lon]).setStyle({ fillColor: c, radius: w ? 9 : 7 });
     m.unbindTooltip().bindTooltip(w ? `${v.vehicleId}: ${w.type.replace('_', ' ').toLowerCase()}` : `${v.vehicleId} · ${Math.round(v.speedKmph)} km/h`, w ? { permanent: true, direction: 'right', className: 'truck-label', offset: [6, 0] } : {});
   }
+  unfocusMap();
   const minPsi = (v) => Math.min(...v.tyresPsi.filter((p) => p !== null));
   document.getElementById('tab-fleet').innerHTML = `<table><tr><th>Truck</th><th>Route</th><th>km/h</th><th>Engine °C</th><th>Lowest tyre</th><th>Fuel L</th><th>Feed</th></tr>${
     [...list].sort((a, b) => a.vehicleId.localeCompare(b.vehicleId)).map((v) => {
