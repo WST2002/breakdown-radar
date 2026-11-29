@@ -192,7 +192,9 @@ function renderDlq(list) {
 
 let dlq = [];
 function connect() {
-  const es = new EventSource('stream');
+  // Works at the site root and behind a path prefix (Condense ingress serves the app under /<id>).
+  const base = location.pathname.endsWith('/') ? location.pathname : location.pathname + '/';
+  const es = new EventSource(base + 'stream');
   es.onopen = () => document.getElementById('live').classList.add('on');
   es.onerror = () => document.getElementById('live').classList.remove('on');
   es.addEventListener('init', (e) => {

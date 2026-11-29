@@ -76,7 +76,8 @@ async function pollThroughput() {
 setInterval(() => broadcast('vehicles', [...vehicles.values()]), 2000);
 
 const server = http.createServer((req, res) => {
-  if (req.url === '/stream') {
+  const url = (req.url || '/').split('?')[0];
+  if (url.endsWith('/stream')) {
     res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
     res.write(`event: init\ndata: ${JSON.stringify({
       routes: Object.fromEntries(Object.entries(ROUTES).map(([k, r]) => [k, { name: r.name, path: r.path }])),
@@ -87,7 +88,7 @@ const server = http.createServer((req, res) => {
     req.on('close', () => clients.delete(res));
     return;
   }
-  if (req.url === '/health') { res.writeHead(200); res.end('ok'); return; }
+  if (url.endsWith('/health')) { res.writeHead(200); res.end('ok'); return; }
   res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
   res.end(page);
 });
