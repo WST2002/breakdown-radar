@@ -14,6 +14,7 @@ const page = fs.readFileSync(path.join(here, '..', 'dashboard', 'index.html'));
 
 const kafka = makeKafka('breakdown-radar-dashboard');
 const vehicles = new Map();
+const lastRaw = new Map(); // vehicleId -> latest raw device message (string), for the Raw -> Clean view
 const alerts = [];
 const deadLetters = [];
 const clients = new Set();
@@ -28,9 +29,14 @@ async function startConsumer() {
   const consumer = kafka.consumer({ groupId: groupId(`dashboard-${process.pid}-${Date.now()}`) });
   await consumer.connect();
   // Topics keep 30 minutes, so replaying from the start shows recent alerts as soon as the page opens.
-  await consumer.subscribe({ topics: [T.clean, T.critical, T.ops, T.dlq], fromBeginning: true });
+  await consumer.subscribe({ topics: [T.raw, T.clean, T.critical, T.ops, T.dlq], fromBeginning: true });
   await consumer.run({
     eachMessage: async ({ topic, message }) => {
+      if (topic === T.raw) {
+        const key = message.key?.toString();
+        if (key) lastRaw.set(key, message.value.toString());
+        return;
+      }
       const v = JSON.parse(message.value.toString());
       if (topic === T.clean) {
         vehicles.set(v.vehicleId, v);
@@ -74,6 +80,7 @@ async function pollThroughput() {
 }
 
 setInterval(() => broadcast('vehicles', [...vehicles.values()]), 2000);
+setInterval(() => broadcast('pairs', Object.fromEntries([...lastRaw].filter(([k]) => vehicles.has(k)).map(([k, raw]) => [k, { raw, clean: vehicles.get(k) }]))), 2000);
 
 const server = http.createServer((req, res) => {
   const url = (req.url || '/').split('?')[0];

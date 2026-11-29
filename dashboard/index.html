@@ -57,6 +57,10 @@
   td.bad { color: var(--crit); font-weight: 600; } td.mid { color: var(--warn); }
   .dl { font-family: ui-monospace, Consolas, monospace; font-size: 12px; color: var(--muted); }
   .empty { color: var(--muted); padding: 20px; text-align: center; }
+  .pair select { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; font: inherit; margin-bottom: 10px; }
+  .pair h4 { margin: 10px 0 4px; font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+  .pair pre { margin: 0; background: #0b1016; border: 1px solid var(--line); border-radius: 8px; padding: 10px; font: 12px/1.5 ui-monospace, Consolas, monospace; white-space: pre-wrap; word-break: break-word; }
+  .pair .hl { color: var(--warn); font-weight: 700; }
   .leaflet-container { background: #0b1016; }
   .tiles { filter: invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.4); }
   .truck-label { background: none; border: 0; box-shadow: none; color: #e6edf3; font-size: 11px; font-weight: 600; }
@@ -84,10 +88,12 @@
     <div class="tabs">
       <button class="on" data-tab="alerts">Alerts <span id="nAlerts"></span></button>
       <button data-tab="fleet">Fleet</button>
+      <button data-tab="pair">Raw → Clean</button>
       <button data-tab="dlq">Rejected</button>
     </div>
     <div class="feed" id="tab-alerts"><div class="empty">Waiting for alerts from the pipeline…</div></div>
     <div class="feed" id="tab-fleet" hidden></div>
+    <div class="feed" id="tab-pair" hidden><div class="empty">Waiting for messages…</div></div>
     <div class="feed" id="tab-dlq" hidden><div class="empty">No rejected messages yet.</div></div>
   </aside>
 </main>
@@ -108,8 +114,9 @@ const time = (ms) => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minu
 const colour = { critical: '#ff5d5d', warning: '#f5b84a', ok: '#3fcf8e' };
 
 document.querySelectorAll('.tabs button').forEach((b) => b.onclick = () => {
+  if (b.dataset.tab === 'pair') setTimeout(renderPair, 0);
   document.querySelectorAll('.tabs button').forEach((x) => x.classList.toggle('on', x === b));
-  ['alerts', 'fleet', 'dlq'].forEach((t) => document.getElementById('tab-' + t).hidden = t !== b.dataset.tab);
+  ['alerts', 'fleet', 'pair', 'dlq'].forEach((t) => document.getElementById('tab-' + t).hidden = t !== b.dataset.tab);
 });
 
 function renderPipeline(tp) {
@@ -190,6 +197,30 @@ function renderDlq(list) {
   document.getElementById('tab-dlq').innerHTML = list.length ? list.map((d) => `<div class="card"><div class="top"><span>${esc(d.error)}</span><span>${time(d.at)}</span></div><div class="dl">${esc(d.raw)}</div></div>`).join('') : '<div class="empty">No rejected messages yet.</div>';
 }
 
+let pairs = {};
+let pairVid = 'TRK-04';
+const UNIT_KEYS = ['coolant_f', 'tyre_kpa', 'fuel_pct', 'speed_mps', 'engineTempC', 'tyresPsi', 'fuelL', 'speedKmph'];
+function pretty(obj) {
+  const text = JSON.stringify(obj, null, 1).replace(/\[\s+([-\d.,\s]+?)\s+\]/g, (m, inner) => '[' + inner.split(/,\s*/).join(', ') + ']');
+  return esc(text).replace(new RegExp('&quot;(' + UNIT_KEYS.join('|') + ')&quot;', 'g'), '<span class="hl">&quot;$1&quot;</span>');
+}
+function renderPair() {
+  const el = document.getElementById('tab-pair');
+  const ids = Object.keys(pairs).sort();
+  if (!ids.length) return;
+  if (!pairs[pairVid]) pairVid = ids[0];
+  const p = pairs[pairVid];
+  let raw; try { raw = JSON.parse(p.raw); } catch { raw = p.raw; }
+  const keep = ['vehicleId', 'ts', 'lat', 'lon', 'speedKmph', 'engineTempC', 'fuelL', 'tyresPsi', 'ignition', 'route', 'driver', 'vendor', 'sensorFlags'];
+  const clean = Object.fromEntries(keep.filter((k) => k in p.clean).map((k) => [k, p.clean[k]]));
+  const focused = document.activeElement && document.activeElement.id === 'pairSel';
+  if (!focused) el.innerHTML = `<div class="pair"><select id="pairSel" aria-label="Truck">${ids.map((i) => `<option ${i === pairVid ? 'selected' : ''}>${esc(i)}</option>`).join('')}</select>
+    <h4>Raw device message (br.raw) · vendor ${esc(raw.vendor || '?')}</h4><pre>${pretty(raw)}</pre>
+    <h4>After the normalizer (br.clean)</h4><pre>${pretty(clean)}</pre></div>`;
+  const sel = document.getElementById('pairSel');
+  if (sel) sel.onchange = (e) => { pairVid = e.target.value; sel.blur(); renderPair(); };
+}
+
 let dlq = [];
 function connect() {
   // Works at the site root and behind a path prefix (Condense ingress serves the app under /<id>).
@@ -215,6 +246,7 @@ function connect() {
   });
   es.addEventListener('alert', (e) => { const a = JSON.parse(e.data); alerts.unshift(a); alerts = alerts.slice(0, 80); track(a); renderAlerts(); });
   es.addEventListener('vehicles', (e) => renderVehicles(JSON.parse(e.data)));
+  es.addEventListener('pairs', (e) => { pairs = JSON.parse(e.data); if (!document.getElementById('tab-pair').hidden) renderPair(); });
   es.addEventListener('throughput', (e) => renderPipeline(JSON.parse(e.data)));
   es.addEventListener('dlq', (e) => { dlq.unshift(JSON.parse(e.data)); dlq = dlq.slice(0, 20); renderDlq(dlq); });
 }
