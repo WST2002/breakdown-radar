@@ -85,7 +85,7 @@ The truck data is **simulated** by `fleet-sim` (no real vehicles, no personal da
 - malformed messages reach the dead-letter path;
 - alert text names the tyre, the time left and a service stop.
 
-On Condense the pipeline handles about 6 to 7 messages per second end to end (12 trucks every 2 seconds plus the bad messages).
+On Condense the pipeline carries about 5 to 6 messages per second end to end (12 trucks every 2 seconds, fewer while the parked trucks are offline at the start of each cycle, plus the bad messages).
 
 ## Submission references
 
